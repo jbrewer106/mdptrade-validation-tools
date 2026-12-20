@@ -160,11 +160,13 @@ and review before publishing. Do not auto-upgrade blindly.
 
 The repository workflow [Gitleaks CI](../.github/workflows/gitleaks-ci.yml)
 runs on pull requests targeting main and pushes to main. It checks out the
-event commit with full history and no persisted credentials, verifies the
+advertised event branch with full history and no persisted credentials, verifies its exact expected head SHA, verifies the
 pinned SHA-256 release manifest, archive and extracted scanner, runs all
 synthetic tests (skips fail the gate), and scans the exact committed tree
-difference from the event base. A non-ancestral or missing base fails closed.
-The PR job checks the proposed merge commit; this is not a full-history audit.
+difference from the PR merge base (or the prior main SHA for pushes). Missing
+objects, stale branch heads and non-ancestral pushes fail closed. The PR job
+checks the exact branch head, not a synthetic merge commit; this is not a
+full-history audit or a substitute for merge-conflict verification.
 It does not upload raw findings, use deployment secrets or merge branches.
 
 For a rerun, use the Actions tab, select the workflow run and rerun failed
