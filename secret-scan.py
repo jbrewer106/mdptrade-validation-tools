@@ -127,9 +127,18 @@ def config_file(work, args):
     return config
 
 
+def object_format(repo, env):
+    fmt = git(repo, env, "rev-parse", "--show-object-format",
+              label="OBJECT_FORMAT").stdout.decode().strip()
+    if fmt not in ("sha1", "sha256"):
+        raise ScanError("unsupported Git object format")
+    return fmt
+
+
 def commit_id(repo, env, ref):
-    if not ref or not re.fullmatch(r"[0-9a-f]{40}", ref):
-        raise ScanError("use a full lowercase SHA-1 commit ID")
+    width = 40 if object_format(repo, env) == "sha1" else 64
+    if not ref or not re.fullmatch(r"[0-9a-f]{%d}" % width, ref):
+        raise ScanError("use a full lowercase commit ID matching repository object format")
     got = git(repo, env, "rev-parse", "--verify", ref + "^{commit}",
               label="VERIFY_COMMIT").stdout.decode().strip()
     if got != ref:
@@ -169,7 +178,7 @@ def private_mirror(repo, work, env, timeout):
         raise ScanError("source refs changed or mirrored refs differ")
     commit_id(mirror, env, head)
     git(mirror, env, "update-ref", "refs/secret-scan/head-" + head,
-        head, "0" * 40, label="INCLUDE_HEAD")
+        head, "0" * len(head), label="INCLUDE_HEAD")
     git(mirror, env, "fsck", "--connectivity-only", "--no-dangling",
         label="CONNECTIVITY", timeout=timeout)
     print("REF_SET_SHA256=" + hashlib.sha256(before).hexdigest())
@@ -180,7 +189,8 @@ def build_replay(mirror, work, env, args):
     check_range(mirror, env, args.base, args.head)
     index = work / "replay"
     index.mkdir(mode=0o700)
-    git(index, env, "init", "-q", label="INDEX_INIT")
+    git(index, env, "init", "-q", "--object-format=" + object_format(mirror, env),
+        label="INDEX_INIT")
     # Copy commit objects only from our private local mirror. Nothing is checked
     # out, so project hooks, symlinks and files are not executed or materialized.
     git(index, env, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",

@@ -22,7 +22,7 @@ Exit 0 with `VERIFICATION=PASS MODE=DRY_RUN PUSH=DISABLED` means the local check
 
 ## Scan for hardcoded secrets
 
-Use [secret-scan.py](secret-scan.py) for reproducible, fail-closed secret scanning with Gitleaks 8.30.1. Python 3.11+, Git, curl (only for first-time public download), and Linux x86_64 are required. The wrapper checks the pinned release manifest, archive and executable hashes before running; it does not vendor the binary or transmit scanned content.
+Use [secret-scan.py](secret-scan.py) for reproducible, fail-closed secret scanning with Gitleaks 8.30.1. Python 3.11+, Git 2.29+, curl (only for first-time public download), and Linux x86_64 are required. The wrapper checks the pinned release manifest, archive and executable hashes before running; it does not vendor the binary or transmit scanned content.
 
 ```bash
 # Explicit local directory scan

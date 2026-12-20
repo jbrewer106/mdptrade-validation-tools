@@ -2,7 +2,7 @@
 
 ## 1. Obtain the wrapper and prerequisites
 
-Use a Linux x86_64 machine with Python 3.11+, Git, and curl for the initial
+Use a Linux x86_64 machine with Python 3.11+, Git 2.29+ (SHA-256 support required for SHA-256 repositories), and curl for the initial
 official public release download. Obtain the tool from its reviewed repository:
 
 ```bash
@@ -84,7 +84,7 @@ python3 secret-scan.py --mode history --repo "$repo" --base "$base" --head "$hea
 python3 secret-scan.py --mode replay --repo "$repo" --base "$base" --head "$head"
 ```
 
-Both IDs must be full SHA-1 commit IDs, with base an ancestor of head. History
+Both IDs must be full lowercase commit IDs matching the repository object format (40 characters for SHA-1, 64 for SHA-256), with base an ancestor of head. History
 mode reviews individual commits; replay builds a private index containing the
 head tree against the named base, without checkout or execution of target
 files. Replay detects combined staged changes; it is not a replacement for

@@ -164,6 +164,24 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("VERIFIED CONFIG", out)
 
+    @unittest.skipUnless(BINARY, "verified scanner needed")
+    def test_sha256_git_history_and_replay(self):
+        self.repo = self.root / "sha256-repo"
+        self.repo.mkdir()
+        self.git("init", "-q", "--object-format=sha256")
+        self.git("config", "user.name", "Fixture")
+        self.git("config", "user.email", "fixture@invalid")
+        self.git("config", "commit.gpgsign", "false")
+        (self.repo / "example.txt").write_text("Clean fixture\n")
+        base = self.commit()
+        (self.repo / "example.txt").write_text("Clean addition\n")
+        head = self.commit()
+        self.assertEqual(len(head), 64)
+        rc, out = self.invoke("history")
+        self.assertEqual(rc, 0, out)
+        rc, out = self.invoke("replay", "--base", base, "--head", head)
+        self.assertEqual(rc, 0, out)
+
     @unittest.skipUnless(ARCHIVE, "verified archive needed")
     def test_cached_archive(self):
         rc, out = self.invoke("stdin", input_text="Clean fixture\n",
