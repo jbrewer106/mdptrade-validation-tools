@@ -156,32 +156,27 @@ release/manifest, independently verify the new digest, update the pinned
 version and all three digests together, test clean and synthetic-finding paths,
 and review before publishing. Do not auto-upgrade blindly.
 
-## 6. Optional GitHub Actions and pre-commit integration
+## 6. GitHub Actions and optional pre-commit integration
 
-The following is an example, not an installed workflow or verified CI result.
-For this wrapper repository, a read-only PR/push job could run:
+The repository workflow [Gitleaks CI](../.github/workflows/gitleaks-ci.yml)
+runs on pull requests targeting main and pushes to main. It checks out the
+event commit with full history and no persisted credentials, verifies the
+pinned SHA-256 release manifest, archive and extracted scanner, runs all
+synthetic tests (skips fail the gate), and scans the exact committed tree
+difference from the event base. A non-ancestral or missing base fails closed.
+The PR job checks the proposed merge commit; this is not a full-history audit.
+It does not upload raw findings, use deployment secrets or merge branches.
 
-```yaml
-name: Secret scan
-on: [pull_request, push]
-permissions:
-  contents: read
-jobs:
-  scan:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - run: python3 secret-scan.py --mode history --repo "$GITHUB_WORKSPACE"
-```
-
-Review and pin actions; never supply production secrets to untrusted PR jobs.
-For downstream projects, execute a trusted pinned copy of the wrapper that PR
-authors cannot replace, and restrict branch protection to the reviewed job.
-History checks can fail on existing historical findings; investigate separately,
-do not automatically baseline or ignore them.
+For a rerun, use the Actions tab, select the workflow run and rerun failed
+jobs after correcting the cause. Inspect the run's commit, three digest
+checks, regression count and final scan result. A successful run for an old
+commit is not acceptance of a new commit. Require the reviewed
+`verified-gitleaks` check in main branch protection if desired; this PR does
+not change branch protection. Downstream repositories should use a trusted,
+reviewed pinned copy of the workflow/scanner, not PR-editable security policy.
+Never use pull_request_target to execute untrusted PR code or grant it
+production credentials. Historical scans are separate explicit audits; do
+not automatically baseline or ignore findings.
 
 For local pre-commit use the pinned upstream scanner directly against actual
 staged files (the wrapper's replay mode compares named committed trees). After
