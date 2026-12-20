@@ -160,7 +160,9 @@ and review before publishing. Do not auto-upgrade blindly.
 
 The repository workflow [Gitleaks CI](../.github/workflows/gitleaks-ci.yml)
 runs on pull requests targeting main and pushes to main. It checks out the
-advertised event branch with full history and no persisted credentials, verifies its exact expected head SHA, verifies the
+advertised event branch with full history and no persisted credentials,
+initializes Git using SHA-256 object format, and verifies its exact expected
+head SHA, verifies the
 pinned SHA-256 release manifest, archive and extracted scanner, runs all
 synthetic tests (skips fail the gate), and scans the exact committed tree
 difference from the PR merge base (or the prior main SHA for pushes). Missing
