@@ -1,0 +1,2 @@
+Synthetic demonstration input.
+There are no real credentials in this example.
