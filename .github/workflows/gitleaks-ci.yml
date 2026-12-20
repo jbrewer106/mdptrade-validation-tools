@@ -1,0 +1,73 @@
+name: Gitleaks regression and scoped scan
+'on':
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verified-gitleaks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release, run regressions and scan exact change
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d "${RUNNER_TEMP}/verified-gitleaks.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          head="$(git rev-parse HEAD)"
+          base="$(python3 - <<'PY'
+          import json, os, re
+          with open(os.environ["GITHUB_EVENT_PATH"]) as f:
+              event = json.load(f)
+          kind = os.environ["GITHUB_EVENT_NAME"]
+          if kind == "pull_request":
+              base = event["pull_request"]["base"]["sha"]
+          elif kind == "push":
+              base = event["before"]
+          else:
+              raise SystemExit("Unsupported event")
+          if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", base) or not base.strip("0"):
+              raise SystemExit("Missing or invalid base commit")
+          print(base)
+          PY
+          )"
+          test "$head" = "$GITHUB_SHA"
+          test "$base" != "$head"
+          git merge-base --is-ancestor "$base" "$head"
+          printf 'BASE=%s\nHEAD=%s\n' "$base" "$head"
+          release=https://github.com/gitleaks/gitleaks/releases/download/v8.30.1
+          asset=gitleaks_8.30.1_linux_x64.tar.gz
+          manifest=gitleaks_8.30.1_checksums.txt
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 "$release/$manifest" -o "$work/$manifest"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 "$release/$asset" -o "$work/$asset"
+          (
+            cd "$work"
+            printf '%s  %s\n' 061476c21adaf5441516f96f185c1a4706a83cd6329b9b38762271b3d4a52fae "$manifest" | sha256sum -c -
+            printf '%s  %s\n' 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb "$asset" | sha256sum -c -
+            awk -v asset="$asset" '$2 == asset {count++; if ($1 != "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb") bad=1} END {exit (count != 1 || bad)}' "$manifest"
+            tar -xOf "$asset" gitleaks > gitleaks
+            printf '%s  %s\n' 88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509 gitleaks | sha256sum -c -
+            chmod 700 gitleaks
+          )
+          test "$("$work/gitleaks" version)" = 8.30.1
+          export GITLEAKS_TEST_BIN="$work/gitleaks"
+          export GITLEAKS_TEST_ARCHIVE="$work/$asset"
+          mkdir -m 700 "$work/scratch"
+          python3 - <<'PY'
+          import unittest
+          suite = unittest.defaultTestLoader.discover("tests", pattern="test_secret_scan.py")
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if not result.wasSuccessful() or result.skipped or result.testsRun < 13:
+              raise SystemExit("Regression gate failed: failures, skips or missing tests")
+          PY
+          python3 secret-scan.py --mode replay --repo "$GITHUB_WORKSPACE" \
+            --base "$base" --head "$head" --binary "$work/gitleaks" \
+            --scratch-root "$work/scratch" --timeout-seconds 300
