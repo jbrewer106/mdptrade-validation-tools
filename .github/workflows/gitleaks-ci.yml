@@ -12,6 +12,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        env:
+          # This repository stores SHA-256 Git objects (not SHA-1).
+          GIT_DEFAULT_HASH: sha256
         with:
           # Fetch an advertised branch instead of a synthetic merge ref.
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
